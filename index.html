@@ -3589,5 +3589,69 @@ window.avatarSetup=(who,u)=>{const i=who.querySelector('i');paint(i,u);
   img.onload=()=>{URL.revokeObjectURL(url);crop(img,data=>{try{localStorage.setItem(key(u),data)}catch(e){alert('Máy hết chỗ lưu, chưa đổi được avatar.');return false}try{localStorage.setItem('ngAvatarT:'+u,Date.now())}catch(e){}window.avatarPush?.(u);paint(i,u);m.hidden=true;return true})};
   img.onerror=()=>alert('Không đọc được ảnh này, hãy chọn ảnh khác.');img.src=url}};
 })();</script>
+<style id="motion">
+html body{overflow-x:clip}
+.rip{position:fixed;z-index:1002;pointer-events:none;overflow:hidden}
+.rip i{position:absolute;border-radius:50%;background:#4f7cff;opacity:.28}
+.rip.light i{background:#fff;opacity:.4}
+</style>
+<script>
+/* Hiệu ứng chuyển cảnh và nhấn nút */
+(function(){
+if(matchMedia('(prefers-reduced-motion:reduce)').matches||!Element.prototype.animate)return;
+const EASE='cubic-bezier(.2,.8,.2,1)',TABS=['navMain','navHome','navPrac','navWrong','navHist'];
+const PAGES='#main,#home,#practice,#history,#wrong,#exam,#duel,#ov,[id$="List"],[id$="ListL"],[id$="ListH"],[id$="Tiles"]';
+const FROM={fwd:{opacity:0,transform:'translateX(48px)'},back:{opacity:0,transform:'translateX(-48px)'},
+ zoom:{opacity:0,transform:'translateY(28px) scale(.94)'},fade:{opacity:0,transform:'translateY(14px)'}};
+let dir='fade';
+
+/* 1. Ghi nhớ hướng đi trước khi trang đổi */
+addEventListener('click',e=>{
+ const b=e.target.closest&&e.target.closest('button,[role=button]');if(!b)return;
+ const id=b.dataset.go||b.id,to=TABS.indexOf(id);
+ if(to>=0){const now=TABS.findIndex(t=>{const n=document.getElementById(t);return n&&n.hasAttribute('aria-current')});dir=to<now?'back':'fwd'}
+ else if(b.matches('[data-back],#homeBtn'))dir='back';
+ else if(b.matches('[data-sub]'))dir='fwd';
+ else dir='fade';
+},true);
+addEventListener('popstate',()=>dir='back',true);
+
+/* 2. Chuyển cảnh khi một màn hình được hiện ra */
+new MutationObserver(list=>{
+ const shown=[...new Set(list.map(m=>m.target))].filter(el=>el.matches(PAGES)&&!el.hidden&&el.getClientRects().length);
+ shown.filter(el=>!shown.some(o=>o!==el&&o.contains(el))).forEach(el=>{
+  const exam=el.id==='exam';
+  /* trang đề thi: chỉ chuyển động phần câu hỏi để thanh nộp bài không bị xê dịch */
+  const target=exam?document.getElementById('app'):el;
+  target.animate([FROM[exam?'zoom':dir],{opacity:1,transform:'none'}],{duration:exam?420:320,easing:EASE});
+ });
+}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden']});
+
+/* Menu trượt vào */
+new MutationObserver(list=>list.forEach(m=>m.addedNodes.forEach(n=>{
+ if(n.id==='msheet'&&n.firstElementChild){n.animate([{opacity:0},{opacity:1}],200);
+  n.firstElementChild.animate([{transform:'translateX(100%)'},{transform:'none'}],{duration:320,easing:EASE})}
+}))).observe(document.body,{childList:true});
+
+/* 3. Nhấn nút: gợn sóng từ điểm chạm, thả tay thì nảy nhẹ */
+let held=null;
+addEventListener('pointerdown',e=>{
+ const b=e.target.closest&&e.target.closest('button');if(!b||b.disabled||e.button)return;
+ const r=b.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,d=2*Math.hypot(Math.max(x,r.width-x),Math.max(y,r.height-y));
+ const box=document.createElement('span'),dot=document.createElement('i'),cs=getComputedStyle(b);
+ box.className='rip'+(b.matches('.go,.subj,#nav [aria-current]')?' light':'');
+ box.style.cssText=`left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-radius:${cs.borderRadius}`;
+ dot.style.cssText=`left:${x-d/2}px;top:${y-d/2}px;width:${d}px;height:${d}px`;
+ box.append(dot);document.body.append(box);
+ dot.animate([{transform:'scale(0)'},{transform:'scale(1)'}],{duration:450,easing:'ease-out',fill:'forwards'});
+ box.animate([{opacity:1},{opacity:1,offset:.5},{opacity:0}],{duration:550,fill:'forwards'}).onfinish=()=>box.remove();
+ held={b,box};
+},true);
+addEventListener('pointerup',()=>{if(!held)return;
+ held.b.animate([{scale:.95},{scale:1.04},{scale:.99},{scale:1}],{duration:360,easing:'ease-out'});held=null},true);
+/* vuốt để cuộn thì huỷ hiệu ứng */
+addEventListener('pointercancel',()=>{if(held){held.box.remove();held=null}},true);
+})();
+</script>
 </body>
 </html>
