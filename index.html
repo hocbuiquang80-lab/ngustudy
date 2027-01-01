@@ -3213,20 +3213,36 @@ html body #app .item>p{margin:0 0 12px;line-height:1.65}
 html body #app .item .why:empty{display:none}
 @media(max-width:480px){html body #app article.card[id^=q-]{padding:14px 12px}html body #app .item,html body #app .item:first-of-type{padding:12px}html body #app .item.ok,html body #app .item.bad{padding-left:9px}html body #app .tf{gap:8px}}
 </style><style>
-#fbGate{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:#f4f6fb;color:#1b1f2a;font-family:system-ui,sans-serif;padding:16px}
+#fbGate{position:fixed;inset:0;z-index:2147483647;display:flex;overflow:auto;padding:16px;background:#fff;color:#16202e;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #fbGate[hidden],#fbOut[hidden]{display:none}
-#fbGate div{width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px;text-align:center}
-#fbGate input,#fbGate button,#fbOut{font:inherit;padding:12px;border-radius:10px;border:1px solid #c5cbe0;background:#fff;color:#1b1f2a}
-#fbGate #fbIn{background:#4f7cff;border-color:#4f7cff;color:#fff}
-#fbOut{position:fixed;left:12px;bottom:12px;z-index:9999;padding:8px 12px;font-size:13px}
+#fbGate .box{width:100%;max-width:400px;margin:auto;display:flex;flex-direction:column;gap:10px;text-align:center}
+#fbGate .art{display:block;width:100%;max-height:22vh;border-radius:20px;background:#2b3fa6}
+#fbGate h2{margin:10px 0 0;font-size:2rem;font-weight:800;text-transform:none;color:#2b3fa6}
+#fbGate .hi{margin:0 0 8px;color:#5d6b82;font-size:1rem}
+#fbGate input,#fbGate button{box-sizing:border-box;width:100%;height:50px;padding:0 16px;border-radius:12px;font:500 1rem system-ui,sans-serif}
+#fbGate input{background:#f2f4f8;border:1px solid #cfd8e6;color:#16202e}
+#fbGate button{cursor:pointer;font-weight:700;background:#fff;border:1px solid #cfd8e6;color:#2b3fa6}
+#fbGate #fbGg,#fbGate #fbIn{border:0;color:#fff;background:#2b3fa6}
+#fbGate #fbIn{background:#16202e}
+#fbGate #fbGg{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;border:1px solid #747775}
+#fbGg img{flex:none}
+#fbGate input:focus-visible,#fbGate button:focus-visible{outline:2px solid #2f6df6;outline-offset:2px}
+#fbGate .or{display:flex;align-items:center;gap:12px;color:#5d6b82;font-size:.85rem}
+#fbGate .or::before,#fbGate .or::after{content:"";flex:1;height:1px;background:#cfd8e6}
+#fbMsg{margin:0;min-height:1.4em;font-size:.88rem;color:#b3541e}
+#fbOut{font:inherit;border-radius:10px;border:1px solid #c5cbe0;background:#fff;color:#1b1f2a}
+#fbOut{padding:8px 10px;font-size:13px;white-space:nowrap}
 </style>
-<div id="fbGate"><div>
+<div id="fbGate"><div class="box">
+<svg class="art" viewBox="0 0 360 180" aria-hidden="true" fill="none" stroke="#fff"><path stroke-opacity=".18" d="M0 45H360M0 90H360M0 135H360M60 0V180M120 0V180M180 0V180M240 0V180M300 0V180"/><path stroke-width="2" d="M20 135H340M180 15V170"/><path stroke="#ffd45c" stroke-width="5" stroke-linecap="round" d="M95 25Q180 245 265 25"/><circle cx="180" cy="135" r="7" fill="#ffd45c" stroke="none"/></svg>
 <h2>Ngu Study</h2>
-<input id="fbEmail" type="email" placeholder="Email">
-<input id="fbPass" type="password" placeholder="Mật khẩu (ít nhất 6 ký tự)">
+<p class="hi">Đăng nhập để tiếp tục ôn luyện</p>
+<button id="fbGg" type="button"><img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" width="20" height="20" onerror="this.remove()">Đăng nhập bằng Google</button>
+<div class="or">hoặc</div>
+<input id="fbEmail" type="email" placeholder="Email" aria-label="Email" autocomplete="email">
+<input id="fbPass" type="password" placeholder="Mật khẩu (ít nhất 6 ký tự)" aria-label="Mật khẩu" autocomplete="current-password">
 <button id="fbIn" type="button">Đăng nhập</button>
 <button id="fbUp" type="button">Tạo tài khoản</button>
-<button id="fbGg" type="button">Đăng nhập bằng Google</button>
 <p id="fbMsg">Đang tải...</p>
 </div></div>
 <button id="fbOut" type="button" hidden>Đăng xuất</button>
@@ -3243,6 +3259,7 @@ const firebaseConfig = {
 
 const $ = id => document.getElementById(id);
 const say = t => $('fbMsg').textContent = t;
+document.querySelector('#top .tools')?.prepend($('fbOut'));
 try {
   const base = 'https://www.gstatic.com/firebasejs/12.0.0/';
   const { initializeApp } = await import(base + 'firebase-app.js');
@@ -3255,6 +3272,55 @@ try {
   $('fbOut').onclick = () => A.signOut(auth);
   A.onAuthStateChanged(auth, u => { $('fbGate').hidden = !!u; $('fbOut').hidden = !u; say(''); });
 } catch (e) { say(e.message); }
+</script>
+<style>
+#dBtn{position:fixed;right:14px;bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:250;border:0;border-radius:99px;padding:12px 18px;background:#2b3fa6;color:#fff;font:700 1rem system-ui}
+#duel{position:fixed;inset:0;z-index:260;overflow:auto;background:var(--bg);color:var(--text);padding:16px}
+#duel[hidden],#dBtn[hidden]{display:none}
+#duel>div{max-width:520px;margin:auto;display:flex;flex-direction:column;gap:10px}
+#duel button,#duel input{box-sizing:border-box;width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;text-align:left}
+</style>
+<button id="dBtn" type="button" hidden>Thi đấu</button>
+<div id="duel" hidden><div><button id="dX" type="button">Đóng</button><p id="dTop" aria-live="polite"></p><div id="dBody"></div></div></div>
+<script type="module">
+const base='https://www.gstatic.com/firebasejs/12.0.0/',$=id=>document.getElementById(id);
+const {getApps}=await import(base+'firebase-app.js'),A=await import(base+'firebase-auth.js'),F=await import(base+'firebase-firestore.js');
+while(!getApps().length)await new Promise(r=>setTimeout(r,200));
+const auth=A.getAuth(getApps()[0]),db=F.getFirestore(getApps()[0]);
+const pool=()=>[...MC25,...MCCB].filter(x=>x.q&&x.o&&x.o.length===4&&Number.isInteger(x.a));
+let stop,room,role,view;
+const me=()=>({n:(auth.currentUser.displayName||auth.currentUser.email.split('@')[0]).slice(0,30),i:0,s:0});
+const el=(tag,html,fn)=>{const e=document.createElement(tag);e.innerHTML=html;if(fn){e.type='button';e.onclick=fn}$('dBody').append(e);return e};
+const fail=e=>$('dTop').textContent='Lỗi: '+(e.code||e.message);
+function home(){stop?.();view='';$('dTop').textContent='Thi đấu 1 đấu 1: 10 câu, mỗi câu đúng được 10 điểm.';$('dBody').replaceChildren();
+ el('button','Tạo phòng mới',create);
+ const inp=el('input','');inp.placeholder='Nhập mã phòng 6 số';inp.inputMode='numeric';inp.maxLength=6;
+ el('button','Vào phòng',()=>join(inp.value.trim()))}
+async function create(){try{
+ const code=String(Math.floor(100000+Math.random()*900000)),ids=[...pool().keys()].sort(()=>Math.random()-.5).slice(0,10);
+ room=F.doc(db,'duels',code);role='h';
+ await F.setDoc(room,{host:auth.currentUser.uid,guest:null,q:ids,h:me(),g:null});watch(code)}catch(e){fail(e)}}
+async function join(code){if(!/^\d{6}$/.test(code))return $('dTop').textContent='Mã phòng gồm 6 số.';
+ try{room=F.doc(db,'duels',code);role='g';
+ await F.runTransaction(db,async t=>{const d=(await t.get(room)).data(),u=auth.currentUser.uid;
+  if(!d)throw Error('Không có phòng này');if(d.host===u)throw Error('Hãy dùng tài khoản khác với chủ phòng');
+  if(d.guest)throw Error('Phòng đã đủ người');t.update(room,{guest:u,g:me()})});
+ watch(code)}catch(e){fail(e)}}
+function watch(code){stop=F.onSnapshot(room,s=>{const d=s.data();if(!d)return;
+ if(!d.g){$('dTop').textContent='Mã phòng: '+code+'. Gửi mã cho bạn, đang chờ…';$('dBody').replaceChildren();return}
+ const my=d[role],op=d[role==='h'?'g':'h'],n=d.q.length;
+ $('dTop').textContent=`Bạn: ${my.s} điểm (${my.i}/${n}). ${op.n}: ${op.s} điểm (${op.i}/${n}).`;
+ if(my.i<n){if(view!==code+my.i){view=code+my.i;ask(d,my)}return}
+ view='';$('dBody').replaceChildren();
+ el('p',op.i<n?'Bạn đã xong, đang chờ đối thủ…':my.s>op.s?'Bạn thắng!':my.s<op.s?'Bạn thua, thử lại nhé.':'Hòa!');
+ if(op.i>=n)el('button','Chơi ván khác',home)},fail)}
+function ask(d,my){const x=pool()[d.q[my.i]];$('dBody').replaceChildren();
+ el('p',`Câu ${my.i+1}. ${T(x.q)}`);
+ x.o.forEach((o,k)=>el('button','ABCD'[k]+'. '+T(o),()=>{$('dBody').querySelectorAll('button').forEach(b=>b.disabled=true);
+  F.updateDoc(room,{[role+'.i']:my.i+1,[role+'.s']:my.s+(k===x.a?10:0)}).catch(fail)}))}
+$('dBtn').onclick=()=>{$('duel').hidden=false;home()};
+$('dX').onclick=()=>{stop?.();$('duel').hidden=true};
+A.onAuthStateChanged(auth,u=>{$('dBtn').hidden=!u;if(!u){stop?.();$('duel').hidden=true}});
 </script>
 </body>
 </html>
