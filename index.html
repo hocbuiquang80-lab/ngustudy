@@ -2788,6 +2788,7 @@ av.onclick=()=>{const u=ME,box=document.createElement('div');box.className='ask'
  box.innerHTML=`<div class="card" role="dialog" aria-modal="true"><h3>${u?u.name.replace(/</g,'&lt;'):'Chế độ dùng thử'}</h3><p class="fmeta">${u?'@'+u.u+' · tiến độ tự động lưu vào tài khoản này':'Tiến độ đang lưu chung trên máy. Đăng ký để có tiến độ riêng.'}</p><p class="fmeta">${syncTxt()}</p><button class="go" type="button" data-a="out">${u?'Đăng xuất':'Đăng ký / Đăng nhập'}</button><button class="ghost" type="button" data-a="x">Đóng</button></div>`;
  box.onclick=e=>{const a=e.target===box?'x':e.target.dataset.a;if(a==='x')box.remove();if(a==='out'){box.remove();put('toanSession','');SES='';window.__user=null;setME();paintAv();showGate()}};document.body.appendChild(box)};
 function showGate(){
+  if(window.fbLogout){window.fbLogout();return}
  const old=$('auth');if(old)old.remove();const g=document.createElement('div');g.id='auth';document.body.classList.add('authing');
  g.innerHTML=`<div class="acard"><img class="alogo" alt="" src="${document.querySelector('link[rel=icon]').href}"><h1>Ngu Study</h1><p class="sub">Ôn luyện Toán THPT. Đăng nhập để lưu tiến độ riêng cho bạn.</p>
  <div class="seg" role="tablist"><button type="button" class="on" data-m="in">Đăng nhập</button><button type="button" data-m="up">Đăng ký</button></div>
@@ -2848,6 +2849,16 @@ async function pull(u){if(!CL||ST==='noperm')return;lastPull=Date.now();pulling=
   put('toanT',JSON.stringify(TM));pulled=u;ST='ok'}
  catch(e){ST=(e&&e.code==='invalid_argument')?'noperm':'err'}
  pulling=false;if(changed&&!$('main').hidden)drawDash();flush()}
+window.fbSync=(cloud,id,name)=>{
+ const u='fb_'+id;if(window.__user===u)return;
+ const us=USERS(),old={};
+ if(!get('toanMig','')){for(const k of SK){const v=get(k,null);if(v!==null)old[k]=v}put('toanMig','1')}
+ us[u]={name,at:Date.now()};UM=us;put('toanUsers',JSON.stringify(us));
+ CL=cloud;ST='ok';dirty.clear();
+ window.__user=u;pulling=true;for(const k in old)if(get(k,null)===null)put(k,old[k]);pulling=false;
+ enter(u)};
+window.fbStatus=()=>ST;
+window.fbRename=name=>{const u=window.__user;if(!u)return;const us=USERS();us[u]={...us[u],name};UM=us;put('toanUsers',JSON.stringify(us));setME();paintAv();showPage('main')};
 async function cloudInit(){try{if(!window.claude)return;
   const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!user||!user.id)return;
   const uid=await user.id();if(!uid)return;
@@ -2855,7 +2866,7 @@ async function cloudInit(){try{if(!window.claude)return;
   const us=USERS();for(const u in us){const s=await acctDoc(u).get();if(!s.exists&&!(s.metadata&&s.metadata.fromCache)){const a=us[u];await acctDoc(u).set({name:a.name,salt:a.salt,hash:a.hash,at:a.at||Date.now(),schema:1})}}
   if(window.__user)await pull(window.__user)}catch(e){ST='err'}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else if(window.__user&&Date.now()-lastPull>20000)pull(window.__user)});
-const syncTxt=()=>!ME?'Chế độ dùng thử không đồng bộ giữa các máy.':!CL?(ST==='noperm'?'':'Đồng bộ giữa các máy chỉ bật khi mở bản web bằng tài khoản Claude có quyền sử dụng.'):ST==='noperm'?'Tài khoản Claude của bạn chưa có quyền lưu dữ liệu. Nhờ chủ app cấp quyền Contributor.':ST==='err'?'Chưa đồng bộ được, app sẽ tự thử lại.':ST==='sync'?'Đang đồng bộ…':'Tiến độ đã được đồng bộ lên đám mây.';
+const syncTxt=()=>!ME?'Chế độ dùng thử không đồng bộ giữa các máy.':window.fbLogout?(window.fbStatus()==='err'?'Chưa đồng bộ được. Kiểm tra mạng và luật Firestore.':'Tiến độ được lưu vào tài khoản Google/email của bạn.'):!CL?(ST==='noperm'?'':'Đồng bộ giữa các máy chỉ bật khi mở bản web bằng tài khoản Claude có quyền sử dụng.'):ST==='noperm'?'Tài khoản Claude của bạn chưa có quyền lưu dữ liệu. Nhờ chủ app cấp quyền Contributor.':ST==='err'?'Chưa đồng bộ được, app sẽ tự thử lại.':ST==='sync'?'Đang đồng bộ…':'Tiến độ đã được đồng bộ lên đám mây.';
 window.__dayStat=dayStat;
 cloudInit();
 
@@ -2902,13 +2913,17 @@ const sj=k=>k.startsWith('li_')?'l':isHoa(k)?'h':'t';
 const isHoa=k=>!!document.querySelector(`#pracListH [data-exam="${k}"],#homeListH [data-exam="${k}"]`)||/hóa/i.test((EX[k]||{}).title);
 function maker(){
  const pick=(n,l,list,cls)=>`<fieldset class="${cls}"><legend>${l}</legend>${list.map(([v,h],i)=>`<label><input type="radio" name="${n}" value="${v}"${i?'':' checked'}><span>${h}</span></label>`).join('')}</fieldset>`;
- const b=open('Tạo đề mới','<fieldset class="mk-sub"><legend>Chọn môn (không chọn hoặc chọn cả 3 là đề 3 môn)</legend>'+[['t','<b>∑</b>Toán'],['l','<b>⚡</b>Lí'],['h','<b>⌬</b>Hóa']].map(([v,h])=>`<label><input type="checkbox" name="mon" value="${v}"><span>${h}</span></label>`).join('')+'</fieldset>'+pick('do','Độ khó',[['1,10','Trộn đều'],['1,4','Dễ'],['3,6','Vừa'],['6,10','Khó'],['11,11','Siêu khó']],'mk-lv')+'<button class="go mk-go" type="button">Bắt đầu làm bài</button>');
+ const b=open('Tạo đề mới','<fieldset class="mk-sub"><legend>Chọn môn (không chọn hoặc chọn cả 3 là đề 3 môn)</legend>'+[['t','<b>∑</b>Toán'],['l','<b class="bolt">⚡</b>Lí'],['h','<b>⌬</b>Hóa']].map(([v,h])=>`<label><input type="checkbox" name="mon" value="${v}"><span>${h}</span></label>`).join('')+'</fieldset>'+pick('do','Độ khó',[['1,10','Trộn đều'],['1,4','Dễ'],['3,6','Vừa'],['6,10','Khó'],['11,11','Siêu khó']],'mk-lv')+'<button class="go mk-go" type="button">Bắt đầu làm bài</button>');
  $('.card',b).classList.add('mk');
  $('.mk-go',b).onclick=()=>{const sel=[...b.querySelectorAll('[name=mon]:checked')].map(x=>x.value),m=sel.length?sel:['t','l','h'],[lo,hi]=$('[name=do]:checked',b).value.split(',').map(Number),ids=[],need=m.join()==='t'?[12,4,6]:[18,4,6],order=shuf([...m]);
   for(const [x,t] of TY.entries())for(const sub of m){const pool=new Map();for(const k in EX)if(k!=='custom'&&sj(k)===sub)EX[k][t.toUpperCase()].forEach(d=>{const v=DK(d,t),c=LV(d,t);pool.set(d.q+JSON.stringify(d.o||d.items||d.a)+(d.f||''),[d._src.join('|'),lo>10?4-c:Math.max(lo-v,v-hi,0)])});
    /* thiếu câu đúng độ khó thì lấy câu gần nhất */
    ids.push(...shuf([...pool.values()]).sort((a,c)=>a[1]-c[1]).slice(0,Math.floor(need[x]/m.length)+(order.indexOf(sub)<need[x]%m.length?1:0)).map(a=>a[0]))}
   start('Đề '+m.map(k=>({t:'Toán',l:'Lí',h:'Hóa'})[k]).join(', ')+' tự tạo',ids)}}
+window.DUEL={get:Q,pick(m,[lo,hi],need){const ids=[],order=shuf([...m]);
+ for(const [x,t] of TY.entries())for(const sub of m){const pool=new Map();for(const k in EX)if(k!=='custom'&&sj(k)===sub)EX[k][t.toUpperCase()].forEach(d=>{const v=DK(d,t),c=LV(d,t);pool.set(d.q+JSON.stringify(d.o||d.items||d.a)+(d.f||''),[d._src.join('|'),lo>10?4-c:Math.max(lo-v,v-hi,0)])});
+ ids.push(...shuf([...pool.values()]).sort((a,c)=>a[1]-c[1]).slice(0,Math.floor(need[x]/m.length)+(order.indexOf(sub)<need[x]%m.length?1:0)).map(a=>a[0]))}
+ return ids}};
 function flagged(){const ids=Object.keys(get('toanFlag')).filter(Q);if(ids.length)start('Câu đánh dấu',ids);else open('Câu đánh dấu','<p>Chưa đánh dấu câu nào.</p>')}
 function hub(){const n=due().length,f=Object.keys(get('toanFlag')).filter(Q).length;
  const I=p=>`<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg></i>`;
@@ -3264,63 +3279,148 @@ try {
   const base = 'https://www.gstatic.com/firebasejs/12.0.0/';
   const { initializeApp } = await import(base + 'firebase-app.js');
   const A = await import(base + 'firebase-auth.js');
-  const auth = A.getAuth(initializeApp(firebaseConfig));
+  const getApps0 = initializeApp(firebaseConfig);
+  const auth = A.getAuth(getApps0);
   const run = async f => { say('Đang xử lý...'); try { await f(); say(''); } catch (e) { say('Lỗi: ' + (e.code || e.message)); } };
   $('fbIn').onclick = () => run(() => A.signInWithEmailAndPassword(auth, $('fbEmail').value, $('fbPass').value));
   $('fbUp').onclick = () => run(() => A.createUserWithEmailAndPassword(auth, $('fbEmail').value, $('fbPass').value));
   $('fbGg').onclick = () => run(() => A.signInWithPopup(auth, new A.GoogleAuthProvider()));
   $('fbOut').onclick = () => A.signOut(auth);
-  A.onAuthStateChanged(auth, u => { $('fbGate').hidden = !!u; $('fbOut').hidden = !u; say(''); });
+  const menu = document.createElement('button');
+  menu.type = 'button'; menu.id = 'menuBtn'; menu.className = 'ibtn'; menu.textContent = '☰'; menu.hidden = true;
+  menu.setAttribute('aria-label', 'Menu');
+  document.querySelector('#top .tools')?.append(menu);
+  A.onAuthStateChanged(auth, u => { menu.hidden = !u; });
+  menu.onclick = () => {
+    const box = document.createElement('div'); box.className = 'ask';
+    box.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3>Menu</h3><div class="fld"><label for="mName">Tên hiển thị (dùng khi thi đấu)</label><input id="mName" maxlength="30"></div><p class="fmeta" id="mMsg" role="status"></p><button class="go" type="button" data-a="save">Lưu tên</button><button class="ghost" type="button" data-a="out">Đăng xuất</button><button class="ghost" type="button" data-a="x">Đóng</button></div>`;
+    document.body.append(box);
+    const inp = box.querySelector('input'), msg = box.querySelector('#mMsg');
+    inp.value = auth.currentUser.displayName || auth.currentUser.email.split('@')[0];
+    box.onclick = async e => {
+      const a = e.target === box ? 'x' : e.target.dataset.a;
+      if (a === 'x') box.remove();
+      if (a === 'out') { box.remove(); await A.signOut(auth); }
+      if (a === 'save') {
+        const name = inp.value.replace(/[<>&"]/g, '').trim();
+        if (!name) { msg.textContent = 'Hãy nhập tên.'; return; }
+        try { await A.updateProfile(auth.currentUser, { displayName: name }); window.fbRename(name); msg.textContent = 'Đã lưu tên.'; }
+        catch (err) { msg.textContent = 'Chưa lưu được. Kiểm tra mạng rồi thử lại.'; }
+      }
+    };
+  };
+  const F = await import(base + 'firebase-firestore.js');
+  const fs = F.getFirestore(getApps0);
+  const cloud = uid => ({uid, db:{doc: p => { const r = F.doc(fs, p); return {
+    get: async () => { const s = await F.getDoc(r); return {exists: s.exists(), data: () => s.data(), metadata: s.metadata}; },
+    set: v => F.setDoc(r, v) }; }}});
+  A.onAuthStateChanged(auth, u => { $('fbGate').hidden = !!u;
+    if (u) { window.fbLogout = () => A.signOut(auth); window.fbSync(cloud(u.uid), u.uid, (u.displayName || u.email.split('@')[0]).replace(/[<>&"]/g,'').slice(0,30)); }
+    else if (window.fbLogout) { window.__user = null; } $('fbOut').hidden = !u; say(''); });
 } catch (e) { say(e.message); }
 </script>
 <style>
 #dBtn{position:fixed;right:14px;bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:250;border:0;border-radius:99px;padding:12px 18px;background:#2b3fa6;color:#fff;font:700 1rem system-ui}
-#duel{position:fixed;inset:0;z-index:260;overflow:auto;background:var(--bg);color:var(--text);padding:16px}
+#duel{position:fixed;inset:0;z-index:260;overflow:auto;padding:16px;color:#fff;font-family:system-ui,Roboto,sans-serif;background:radial-gradient(circle at 50% 0,#3d55d6 0,transparent 60%),#10163a}
 #duel[hidden],#dBtn[hidden]{display:none}
-#duel>div{max-width:520px;margin:auto;display:flex;flex-direction:column;gap:10px}
-#duel button,#duel input{box-sizing:border-box;width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;text-align:left}
+#duel>div{max-width:520px;margin:auto;display:flex;flex-direction:column;gap:12px;padding-bottom:40px}
+#duel .vs{display:flex;justify-content:center;align-items:center;gap:18px}
+#duel .vs i{width:84px;height:84px;border-radius:24px;display:grid;place-items:center;font:800 2rem system-ui;background:#2f86ff;box-shadow:0 8px 0 #1b56b0;transform:rotate(-6deg)}
+#duel .vs i:last-child{background:#ff5d73;box-shadow:0 8px 0 #b52f45;transform:rotate(6deg)}
+#duel .vs b{font:italic 900 2.6rem system-ui;color:#ffd45c}
+#duel h2{margin:6px 0 0;text-align:center;font-size:2rem;color:#fff;text-transform:none}
+#duel p{margin:0;text-align:center;color:#bcc6ff}
+#duel #dBody button,#duel #dBody input,#duel #dX{box-sizing:border-box;width:100%;min-height:54px;padding:10px 14px;border-radius:18px;font:800 1.05rem system-ui;text-align:center;border:2px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:#fff;box-shadow:none}
+#duel #dX{align-self:flex-end;width:54px}
+#duel #dBody .main{border:0;background:#ffd45c;color:#10163a;box-shadow:0 6px 0 #b8912a}
+#duel #dBody .on{border-color:#ffd45c;background:rgba(255,212,92,.25)}
+#duel .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#duel #dBody .sub3{background:#fff;color:#10163a;border:4px solid transparent}
+#duel #dBody .sub3.on{background:#ffd45c;border-color:#fff}
+#duel .sub3 span{display:block;font-size:1.7rem;color:#000}
+#duel .bolt{filter:brightness(0)}
+#duel .row,#duel .q{display:flex;align-items:center;gap:10px;padding:14px;border-radius:20px;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.14)}
+#duel .row span{flex:1;font-weight:800}#duel .row b{width:40px;text-align:center;font-size:1.4rem;color:#ffd45c}
+#duel #dBody .row button{width:46px;min-height:46px;padding:0}
+#duel .q{display:block;line-height:1.7}#duel .q button{margin-top:8px}#duel .q input{margin-top:8px}
+#duel .q img{max-width:100%;background:#fff;border-radius:10px}
+#duel #dTop{position:sticky;top:0;z-index:2;font-weight:800;color:#ffd45c}
+#duel #dTop:not(:empty){background:#10163a;padding:10px;border-radius:14px}
 </style>
+<style>#duel button{background-image:none!important}#duel #dBody button:not(.main):not(.sub3){border-color:rgba(255,255,255,.18)!important}#duel #dBody button.on:not(.sub3){background:#ffd45c!important;color:#10163a!important;border-color:#ffd45c!important}</style>
 <button id="dBtn" type="button" hidden>Thi đấu</button>
-<div id="duel" hidden><div><button id="dX" type="button">Đóng</button><p id="dTop" aria-live="polite"></p><div id="dBody"></div></div></div>
+<div id="duel" hidden><div><button id="dX" type="button" aria-label="Đóng">✕</button><p id="dTop"></p><div id="dBody" style="display:contents"></div></div></div>
 <script type="module">
 const base='https://www.gstatic.com/firebasejs/12.0.0/',$=id=>document.getElementById(id);
 const {getApps}=await import(base+'firebase-app.js'),A=await import(base+'firebase-auth.js'),F=await import(base+'firebase-firestore.js');
 while(!getApps().length)await new Promise(r=>setTimeout(r,200));
 const auth=A.getAuth(getApps()[0]),db=F.getFirestore(getApps()[0]);
-const pool=()=>[...MC25,...MCCB].filter(x=>x.q&&x.o&&x.o.length===4&&Number.isInteger(x.a));
-let stop,room,role,view;
-const me=()=>({n:(auth.currentUser.displayName||auth.currentUser.email.split('@')[0]).slice(0,30),i:0,s:0});
-const el=(tag,html,fn)=>{const e=document.createElement(tag);e.innerHTML=html;if(fn){e.type='button';e.onclick=fn}$('dBody').append(e);return e};
-const fail=e=>$('dTop').textContent='Lỗi: '+(e.code||e.message);
-function home(){stop?.();view='';$('dTop').textContent='Thi đấu 1 đấu 1: 10 câu, mỗi câu đúng được 10 điểm.';$('dBody').replaceChildren();
- el('button','Tạo phòng mới',create);
+let stop,clock,room,role,data,code,phase='',sent=false,ans=[];
+const cfg={sub:['t'],lv:'1,10',n:[12,4,6],min:45};
+const me=()=>({n:(auth.currentUser.displayName||auth.currentUser.email.split('@')[0]).slice(0,30),i:0,s:0,done:false});
+const el=(tag,html,fn,cls,to=$('dBody'))=>{const e=document.createElement(tag);e.innerHTML=html;if(cls)e.className=cls;if(fn){e.type='button';e.onclick=fn}to.append(e);return e};
+const say=t=>$('dTop').textContent=t,fail=e=>say('Lỗi: '+(e.code||e.message));
+const clear=()=>{$('dBody').replaceChildren();say('')};
+function reset(){stop?.();clearInterval(clock);phase='';sent=false;ans=[];data=null}
+function home(){reset();clear();
+ el('div','<i>A</i><b>VS</b><i>B</i>',null,'vs');el('h2','Đấu trường');el('p','Tạo đề rồi mời bạn bè vào đấu');
+ el('button','Tạo đề và mở phòng',setup,'main');el('p','hoặc vào phòng của bạn bè');
  const inp=el('input','');inp.placeholder='Nhập mã phòng 6 số';inp.inputMode='numeric';inp.maxLength=6;
  el('button','Vào phòng',()=>join(inp.value.trim()))}
+function setup(){const y=$('duel').scrollTop;clear();el('h2','Tạo đề');
+ el('p','Chọn môn');let g=el('div','',null,'grid');
+ for(const [v,h] of [['t','<span>∑</span>Toán'],['l','<span class="bolt">⚡</span>Lí'],['h','<span>⌬</span>Hóa']])
+  el('button',h,()=>{cfg.sub=cfg.sub.includes(v)?cfg.sub.filter(x=>x!==v):[...cfg.sub,v];setup()},'sub3'+(cfg.sub.includes(v)?' on':''),g);
+ el('p','Độ khó');g=el('div','',null,'grid');
+ for(const [v,h] of [['1,10','Trộn đều'],['1,4','Dễ'],['3,6','Vừa'],['6,10','Khó'],['11,11','Siêu khó']])el('button',h,()=>{cfg.lv=v;setup()},cfg.lv===v?'on':'',g);
+ const step=(label,val,set)=>{const r=el('div',`<span>${label}</span>`,null,'row');el('button','−',()=>{set(-1);setup()},'',r);el('b',val,null,'',r);el('button','+',()=>{set(1);setup()},'',r)};
+ ['Trắc nghiệm','Đúng sai','Trả lời ngắn'].forEach((l,k)=>step(l,cfg.n[k],d=>cfg.n[k]=Math.max(0,Math.min(k?10:40,cfg.n[k]+d))));
+ step('Thời gian (phút)',cfg.min,d=>cfg.min=Math.max(5,Math.min(180,cfg.min+d*5)));
+ el('button','Tạo phòng thi đấu',create,'main');el('button','Quay lại',home);$('duel').scrollTop=y}
 async function create(){try{
- const code=String(Math.floor(100000+Math.random()*900000)),ids=[...pool().keys()].sort(()=>Math.random()-.5).slice(0,10);
- room=F.doc(db,'duels',code);role='h';
- await F.setDoc(room,{host:auth.currentUser.uid,guest:null,q:ids,h:me(),g:null});watch(code)}catch(e){fail(e)}}
-async function join(code){if(!/^\d{6}$/.test(code))return $('dTop').textContent='Mã phòng gồm 6 số.';
- try{room=F.doc(db,'duels',code);role='g';
+ const ids=DUEL.pick(cfg.sub.length?cfg.sub:['t','l','h'],cfg.lv.split(',').map(Number),cfg.n);
+ if(!ids.length)return say('Hãy chọn ít nhất 1 câu.');
+ code=String(Math.floor(100000+Math.random()*900000));room=F.doc(db,'duels',code);role='h';
+ await F.setDoc(room,{host:auth.currentUser.uid,guest:null,q:ids,dur:cfg.min,h:me(),g:null});watch()}catch(e){fail(e)}}
+async function join(c){if(!/^\d{6}$/.test(c))return say('Mã phòng gồm 6 số.');
+ try{code=c;room=F.doc(db,'duels',c);role='g';
  await F.runTransaction(db,async t=>{const d=(await t.get(room)).data(),u=auth.currentUser.uid;
   if(!d)throw Error('Không có phòng này');if(d.host===u)throw Error('Hãy dùng tài khoản khác với chủ phòng');
-  if(d.guest)throw Error('Phòng đã đủ người');t.update(room,{guest:u,g:me()})});
- watch(code)}catch(e){fail(e)}}
-function watch(code){stop=F.onSnapshot(room,s=>{const d=s.data();if(!d)return;
- if(!d.g){$('dTop').textContent='Mã phòng: '+code+'. Gửi mã cho bạn, đang chờ…';$('dBody').replaceChildren();return}
- const my=d[role],op=d[role==='h'?'g':'h'],n=d.q.length;
- $('dTop').textContent=`Bạn: ${my.s} điểm (${my.i}/${n}). ${op.n}: ${op.s} điểm (${op.i}/${n}).`;
- if(my.i<n){if(view!==code+my.i){view=code+my.i;ask(d,my)}return}
- view='';$('dBody').replaceChildren();
- el('p',op.i<n?'Bạn đã xong, đang chờ đối thủ…':my.s>op.s?'Bạn thắng!':my.s<op.s?'Bạn thua, thử lại nhé.':'Hòa!');
- if(op.i>=n)el('button','Chơi ván khác',home)},fail)}
-function ask(d,my){const x=pool()[d.q[my.i]];$('dBody').replaceChildren();
- el('p',`Câu ${my.i+1}. ${T(x.q)}`);
- x.o.forEach((o,k)=>el('button','ABCD'[k]+'. '+T(o),()=>{$('dBody').querySelectorAll('button').forEach(b=>b.disabled=true);
-  F.updateDoc(room,{[role+'.i']:my.i+1,[role+'.s']:my.s+(k===x.a?10:0)}).catch(fail)}))}
-$('dBtn').onclick=()=>{$('duel').hidden=false;home()};
-$('dX').onclick=()=>{stop?.();$('duel').hidden=true};
-A.onAuthStateChanged(auth,u=>{$('dBtn').hidden=!u;if(!u){stop?.();$('duel').hidden=true}});
+  if(d.guest)throw Error('Phòng đã đủ người');t.update(room,{guest:u,g:{...me(),t:F.serverTimestamp()}})});
+ watch()}catch(e){fail(e)}}
+function watch(){stop=F.onSnapshot(room,s=>{data=s.data({serverTimestamps:'estimate'});if(!data)return;
+ if(!data.g){if(phase!=='wait'){phase='wait';clear();el('h2',code);el('p','Gửi mã này cho bạn. Đang chờ…')}return}
+ if(!phase||phase==='wait'){phase='play';paper();clock=setInterval(tick,500)}tick()},fail)}
+const left=()=>data.g.t.toMillis()+data.dur*60000-Date.now();
+const filled=()=>ans.filter((a,k)=>Array.isArray(a)?a.filter(v=>v!==undefined).length===DUEL.get(data.q[k]).items.length:a!==undefined&&a!=='').length;
+function paper(){clear();ans=[];
+ data.q.forEach((id,k)=>{const d=DUEL.get(id),t=id.split('|')[1],box=el('div',`<b>Câu ${k+1}.</b> ${T(d.q)}${d.f?fig(d.f):''}`,null,'q');
+  const choose=(btn,list)=>{list.forEach(b=>b.classList.toggle('on',b===btn));progress()};
+  if(t==='mc'){const bs=d.o.map((o,j)=>el('button','ABCD'[j]+'. '+T(o),()=>{ans[k]=j;choose(bs[j],bs)},'',box))}
+  else if(t==='tf'){ans[k]=[];d.items.forEach((it,j)=>{el('div',`${'abcd'[j]}) ${T(it[0])}`,null,'',box);const g=el('div','',null,'grid',box);
+    const bs=[true,false].map(v=>el('button',v?'Đúng':'Sai',()=>{ans[k][j]=v;choose(bs[v?0:1],bs)},'',g))})}
+  else{const i=el('input','',null,'',box);i.placeholder='Nhập đáp số';i.oninput=()=>{ans[k]=i.value.trim();progress()}}});
+ el('button','Nộp bài',submit,'main')}
+let pt;function progress(){clearTimeout(pt);pt=setTimeout(()=>{if(!sent)F.updateDoc(room,{[role+'.i']:filled()}).catch(fail)},800)}
+function score(){let s=0;data.q.forEach((id,k)=>{const d=DUEL.get(id),t=id.split('|')[1],a=ans[k];
+  if(t==='mc')s+=a===d.a?.25:0;
+  else if(t==='tf')s+=[0,.1,.25,.5,1][d.items.filter((x,j)=>a?.[j]===x[1]).length];
+  else if(a){const x=Number(a.replace(',','.').replace('−','-'));if(Math.abs(x-Number(String(d.a).replace(',','.')))<=(d.tol||0)+1e-9)s+=.5}});
+ return Math.round(s*100)/100}
+function submit(){if(sent)return;sent=true;clearTimeout(pt);
+ F.updateDoc(room,{[role+'.i']:filled(),[role+'.s']:score(),[role+'.done']:true}).catch(e=>{sent=false;fail(e)})}
+function tick(){if(!data?.g||phase==='end')return;const ms=left(),my=data[role],op=data[role==='h'?'g':'h'];
+ if(ms<=0)submit();
+ if((my.done&&op.done)||ms<-15000){phase='end';clearInterval(clock);clear();
+  el('h2',!op.done?'Đối thủ chưa nộp bài':my.s>op.s?'Bạn thắng!':my.s<op.s?'Bạn thua':'Hòa!');
+  el('p',`Bạn: ${my.s} điểm. ${op.n.replace(/</g,'&lt;')}: ${op.done?op.s+' điểm':'chưa có điểm'}.`);el('button','Chơi ván khác',home,'main');return}
+ if(sent&&phase!=='sent'){phase='sent';clear();el('h2','Đã nộp bài');el('p','Đang chờ đối thủ…')}
+ const t=Math.max(0,Math.ceil(ms/1000));say(`⏱ ${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}. ${op.n}: ${op.done?'đã nộp':op.i+'/'+data.q.length+' câu'}`)}
+$('dBtn').onclick=()=>{$('duel').hidden=false;if(!phase||phase==='end')home()};
+$('dX').onclick=()=>$('duel').hidden=true;
+A.onAuthStateChanged(auth,u=>{$('dBtn').hidden=!u;if(!u){reset();$('duel').hidden=true}});
 </script>
+<style>.mk-sub .bolt{filter:brightness(0)}:root[data-theme=dark] .mk-sub .bolt{filter:brightness(0) invert(1)}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .mk-sub .bolt{filter:brightness(0) invert(1)}}</style>
+<style>#fbOut{display:none!important}#menuBtn{margin-left:0;font-size:1.3rem}#menuBtn[hidden]{display:none}</style>
 </body>
 </html>
