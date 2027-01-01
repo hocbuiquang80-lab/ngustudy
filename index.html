@@ -3212,5 +3212,49 @@ html body #app .item.ok{border-left-color:var(--ok)}html body #app .item.bad{bor
 html body #app .item>p{margin:0 0 12px;line-height:1.65}
 html body #app .item .why:empty{display:none}
 @media(max-width:480px){html body #app article.card[id^=q-]{padding:14px 12px}html body #app .item,html body #app .item:first-of-type{padding:12px}html body #app .item.ok,html body #app .item.bad{padding-left:9px}html body #app .tf{gap:8px}}
-</style></body>
+</style><style>
+#fbGate{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:#f4f6fb;color:#1b1f2a;font-family:system-ui,sans-serif;padding:16px}
+#fbGate[hidden],#fbOut[hidden]{display:none}
+#fbGate div{width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px;text-align:center}
+#fbGate input,#fbGate button,#fbOut{font:inherit;padding:12px;border-radius:10px;border:1px solid #c5cbe0;background:#fff;color:#1b1f2a}
+#fbGate #fbIn{background:#4f7cff;border-color:#4f7cff;color:#fff}
+#fbOut{position:fixed;left:12px;bottom:12px;z-index:9999;padding:8px 12px;font-size:13px}
+</style>
+<div id="fbGate"><div>
+<h2>Ngu Study</h2>
+<input id="fbEmail" type="email" placeholder="Email">
+<input id="fbPass" type="password" placeholder="Mật khẩu (ít nhất 6 ký tự)">
+<button id="fbIn" type="button">Đăng nhập</button>
+<button id="fbUp" type="button">Tạo tài khoản</button>
+<button id="fbGg" type="button">Đăng nhập bằng Google</button>
+<p id="fbMsg">Đang tải...</p>
+</div></div>
+<button id="fbOut" type="button" hidden>Đăng xuất</button>
+<script type="module">
+const firebaseConfig = {
+  apiKey: "AIzaSyAtVQkcfaA1Nx3s_bHdA1nxeyfeIObmd0c",
+  authDomain: "ngusudy.firebaseapp.com",
+  projectId: "ngusudy",
+  storageBucket: "ngusudy.firebasestorage.app",
+  messagingSenderId: "310179639573",
+  appId: "1:310179639573:web:d02bcdac8460a047adb91c",
+  measurementId: "G-X1ZDH91LQ6"
+};
+
+const $ = id => document.getElementById(id);
+const say = t => $('fbMsg').textContent = t;
+try {
+  const base = 'https://www.gstatic.com/firebasejs/12.0.0/';
+  const { initializeApp } = await import(base + 'firebase-app.js');
+  const A = await import(base + 'firebase-auth.js');
+  const auth = A.getAuth(initializeApp(firebaseConfig));
+  const run = async f => { say('Đang xử lý...'); try { await f(); say(''); } catch (e) { say('Lỗi: ' + (e.code || e.message)); } };
+  $('fbIn').onclick = () => run(() => A.signInWithEmailAndPassword(auth, $('fbEmail').value, $('fbPass').value));
+  $('fbUp').onclick = () => run(() => A.createUserWithEmailAndPassword(auth, $('fbEmail').value, $('fbPass').value));
+  $('fbGg').onclick = () => run(() => A.signInWithPopup(auth, new A.GoogleAuthProvider()));
+  $('fbOut').onclick = () => A.signOut(auth);
+  A.onAuthStateChanged(auth, u => { $('fbGate').hidden = !!u; $('fbOut').hidden = !u; say(''); });
+} catch (e) { say(e.message); }
+</script>
+</body>
 </html>
