@@ -2362,10 +2362,11 @@ function openMap(){
   else if(t===box||t.dataset.close)box.remove()};
  document.getElementById('exam').appendChild(box)}
 /* ===== LƯU BÀI ĐANG LÀM DỞ ===== */
+let kept=!!draft&&draft.kept!==false;
 function saveDraft(){
  const val={};
  app.querySelectorAll('input[type=radio]:checked').forEach(x=>val[x.name]=x.value);
- const d={ord,id:draftId||Date.now().toString(36)+Math.random().toString(36).slice(2,6),key:examKey,at:Date.now(),el:Date.now()-t0,n:answered(),total:TOTAL,val,
+ const d={kept,ord,id:draftId||Date.now().toString(36)+Math.random().toString(36).slice(2,6),key:examKey,at:Date.now(),el:Date.now()-t0,n:answered(),total:TOTAL,val,
   num:[...app.querySelectorAll('.num')].map(x=>x.value),
   done:[...app.querySelectorAll('article.card')].map(c=>c.querySelector('.go').style.display==='none')};
  draftId=d.id;
@@ -2377,11 +2378,11 @@ function restoreDraft(){
 function askSave(){
  if(document.querySelector('#exam .ask:not(.qmap)'))return;
  const box=document.createElement('div');box.className='ask';
- box.innerHTML=`<div class="card" role="dialog" aria-modal="true" aria-labelledby="askT"><h3 id="askT">Bạn có muốn lưu lại bài thi không?</h3>
-  <button class="go" type="button" data-a="save">Lưu bài</button><button class="ghost" type="button" data-a="drop">Không lưu</button><button class="ghost" type="button" data-a="stay">Làm tiếp</button></div>`;
+ box.innerHTML=`<div class="card" role="dialog" aria-modal="true" aria-labelledby="askT"><h3 id="askT">${kept?'Bạn có muốn thoát bài thi không?':'Bạn có muốn lưu lại bài thi không?'}</h3>
+  <button class="go" type="button" data-a="save">${kept?'Thoát':'Lưu bài'}</button>${kept?'':'<button class="ghost" type="button" data-a="drop">Không lưu</button>'}<button class="ghost" type="button" data-a="stay">Làm tiếp</button></div>`;
  box.onclick=e=>{const a=e.target===box?'stay':e.target.dataset.a;if(!a)return;box.remove();
   if(a==='stay')return;
-  if(a==='save')saveDraft();
+  if(a==='save'){kept=true;saveDraft()}
   else if(draftId){saveDrafts(loadDrafts().filter(x=>x.id!==draftId))}
   goHome()};
  document.getElementById('exam').appendChild(box);box.querySelector('[data-a=save]').focus()}
@@ -2443,8 +2444,13 @@ function drawDrafts(){
  box.innerHTML=list.length?`<h2>Bài đang làm dở · ${list.length}</h2>`+(memDrafts?'<p class="sub">Trình duyệt không cho lưu lâu dài: các bài này sẽ mất khi đóng hoặc tải lại trang.</p>':'')+list.map(d=>`<article class="card" data-id="${d.id}"><h3>${EX[d.key].title}</h3>${pbar([d.key])}<p class="fmeta">Đã làm ${d.n}/${d.total} câu · ⏱ ${dur(d.el)}<br>Lưu lúc ${new Date(d.at).toLocaleString('vi-VN')}</p><div class="acts"><button class="go" type="button" data-a="open">Làm tiếp</button><button class="ghost" type="button" data-a="del">Xoá</button></div></article>`).join(''):'';
  box.querySelectorAll('button').forEach(b=>b.onclick=()=>{const id=b.closest('article').dataset.id,d=loadDrafts().find(x=>x.id===id);
   if(b.dataset.a==='open'){if(d)openExam(d.key,d);else drawDrafts()}
-  else if(b.dataset.sure){saveDrafts(loadDrafts().filter(x=>x.id!==id));drawDrafts()}
-  else{b.dataset.sure=1;b.textContent='Bấm lần nữa để xoá';setTimeout(()=>{delete b.dataset.sure;b.textContent='Xoá'},3000)}})}
+  else askDel(id)})}
+function askDel(id){
+ const box=document.createElement('div');box.className='ask';
+ box.innerHTML=`<div class="card" role="dialog" aria-modal="true"><h3>Bạn có chắc chắn muốn xoá bài đang làm dở này không?</h3><p class="fmeta">Bài đã xoá sẽ không khôi phục được.</p><button class="go" type="button" data-a="yes">Xoá</button><button class="ghost" type="button" data-a="no">Huỷ</button></div>`;
+ box.onclick=e=>{const a=e.target===box?'no':e.target.dataset.a;if(!a)return;box.remove();
+  if(a==='yes'){saveDrafts(loadDrafts().filter(x=>x.id!==id));drawDrafts()}};
+ document.body.appendChild(box);box.querySelector('[data-a=no]').focus()}
 let memHist=[];
 function loadHist(){try{const v=JSON.parse(localStorage.getItem('toanHistory'));if(Array.isArray(v))return v}catch(e){}return memHist.slice()}
 function saveHist(v){memHist=v;try{localStorage.setItem('toanHistory',JSON.stringify(v))}catch(e){}}
@@ -3196,7 +3202,7 @@ html body #tools button,html body .opt>span{box-shadow:0 4px 0 #2b3fa626}
 html body #nav{box-shadow:0 12px 34px -6px #16245c59}
 html body #nav button[aria-current]{box-shadow:0 8px 16px -4px #2b3fa699}
 html body #top{box-shadow:0 8px 20px -12px #16245c66}
-html body .card:active,html body .folder:active,html body .subj:active{translate:0 4px;box-shadow:0 4px 10px -4px #2b3fa666}
+html body .card:not(.ask>.card):active,html body .folder:active,html body .subj:active{translate:0 4px;box-shadow:0 4px 10px -4px #2b3fa666}
 html body #tools button:active,html body .opt>span:active{translate:0 3px;box-shadow:0 1px 0 #2b3fa626}
 html body .opt input:checked+span{box-shadow:0 0 0 3px #4f7cff66,0 10px 20px -8px #2b3fa680}
 </style><style id="gloss">
@@ -3632,10 +3638,10 @@ new MutationObserver(list=>list.forEach(m=>m.addedNodes.forEach(n=>{
   n.firstElementChild.animate([{transform:'translateX(100%)'},{transform:'none'}],{duration:320,easing:EASE})}
 }))).observe(document.body,{childList:true});
 
-/* 3. Nhấn nút: thả tay thì nảy nhẹ (trừ hộp Tạo đề mới và phần thi đấu) */
+/* 3. Nhấn nút: thả tay thì nảy nhẹ (trừ phần thi đấu) */
 const pop=b=>b.animate([{scale:.9},{scale:1.06},{scale:.98},{scale:1}],{duration:360,easing:'ease-out'});
 let held=null;
-addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('button');held=b&&!b.disabled&&!b.closest('.mk,#duel')?b:null},true);
+addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('button,.mk label'),b=t&&t.matches('label')?t.querySelector('span'):t;held=b&&!b.disabled&&!b.closest('#duel')?b:null},true);
 addEventListener('pointerup',()=>{if(held)pop(held);held=null},true);
 addEventListener('pointercancel',()=>held=null,true);
 
