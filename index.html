@@ -3591,9 +3591,8 @@ window.avatarSetup=(who,u)=>{const i=who.querySelector('i');paint(i,u);
 })();</script>
 <style id="motion">
 html body{overflow-x:clip}
-.rip{position:fixed;z-index:1002;pointer-events:none;overflow:hidden}
-.rip i{position:absolute;border-radius:50%;background:#4f7cff;opacity:.28}
-.rip.light i{background:#fff;opacity:.4}
+/* hộp Tạo đề mới: nút đứng yên khi nhấn */
+html body .ask .mk button:active:not(:disabled){scale:1!important;transform:none!important}
 </style>
 <script>
 /* Hiệu ứng chuyển cảnh và nhấn nút */
@@ -3633,24 +3632,27 @@ new MutationObserver(list=>list.forEach(m=>m.addedNodes.forEach(n=>{
   n.firstElementChild.animate([{transform:'translateX(100%)'},{transform:'none'}],{duration:320,easing:EASE})}
 }))).observe(document.body,{childList:true});
 
-/* 3. Nhấn nút: gợn sóng từ điểm chạm, thả tay thì nảy nhẹ */
+/* 3. Nhấn nút: thả tay thì nảy nhẹ (trừ hộp Tạo đề mới và phần thi đấu) */
+const pop=b=>b.animate([{scale:.9},{scale:1.06},{scale:.98},{scale:1}],{duration:360,easing:'ease-out'});
 let held=null;
-addEventListener('pointerdown',e=>{
- const b=e.target.closest&&e.target.closest('button');if(!b||b.disabled||e.button)return;
- const r=b.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,d=2*Math.hypot(Math.max(x,r.width-x),Math.max(y,r.height-y));
- const box=document.createElement('span'),dot=document.createElement('i'),cs=getComputedStyle(b);
- box.className='rip'+(b.matches('.go,.subj,#nav [aria-current]')?' light':'');
- box.style.cssText=`left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-radius:${cs.borderRadius}`;
- dot.style.cssText=`left:${x-d/2}px;top:${y-d/2}px;width:${d}px;height:${d}px`;
- box.append(dot);document.body.append(box);
- dot.animate([{transform:'scale(0)'},{transform:'scale(1)'}],{duration:450,easing:'ease-out',fill:'forwards'});
- box.animate([{opacity:1},{opacity:1,offset:.5},{opacity:0}],{duration:550,fill:'forwards'}).onfinish=()=>box.remove();
- held={b,box};
-},true);
-addEventListener('pointerup',()=>{if(!held)return;
- held.b.animate([{scale:.95},{scale:1.04},{scale:.99},{scale:1}],{duration:360,easing:'ease-out'});held=null},true);
-/* vuốt để cuộn thì huỷ hiệu ứng */
-addEventListener('pointercancel',()=>{if(held){held.box.remove();held=null}},true);
+addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('button');held=b&&!b.disabled&&!b.closest('.mk,#duel')?b:null},true);
+addEventListener('pointerup',()=>{if(held)pop(held);held=null},true);
+addEventListener('pointercancel',()=>held=null,true);
+
+/* 4. Thi đấu: các màn hình được vẽ lại liên tục nên xử lý riêng */
+const duel=document.getElementById('duel'),body=document.getElementById('dBody');
+if(duel&&body){
+ /* nảy nút sau khi bấm; nếu nút đã được vẽ lại thì nảy nút mới ở cùng vị trí */
+ duel.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  const i=[...body.querySelectorAll('button')].indexOf(b);
+  setTimeout(()=>{const n=b.isConnected?b:body.querySelectorAll('button')[i];if(n)pop(n)},0)},true);
+ /* chỉ trượt khi sang màn hình khác, không trượt khi chỉ đổi lựa chọn */
+ let last='';
+ new MutationObserver(()=>{const h=body.querySelector('h2'),f=body.firstElementChild;if(!f)return;
+  const now=h?h.textContent:f.className;if(now===last)return;last=now;
+  body.animate([FROM.zoom,{opacity:1,transform:'none'}],{duration:340,easing:EASE});
+ }).observe(body,{childList:true});
+}
 })();
 </script>
 </body>
